@@ -6,7 +6,7 @@
 # avec le curseur de l'hôte, ADB redirigé sur 127.0.0.1.
 set -euo pipefail
 
-VERSION="0.2.1"
+VERSION="0.3.0"
 PROG="blissvm"
 
 DATA_DIR="${BLISSVM_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/blissvm}"
@@ -36,6 +36,7 @@ fi
 DISK="$DATA_DIR/disk.qcow2"
 ISO_LINK="$DATA_DIR/install.iso"
 PIDFILE="$DATA_DIR/qemu.pid"
+MONITOR="$DATA_DIR/monitor.sock"
 
 # ── Outils ──────────────────────────────────────────────────────────────────
 info() { printf '\033[1;34m::\033[0m %s\n' "$*"; }
@@ -115,6 +116,7 @@ build_args() {
   QEMU_ARGS=(
     -name "$PROG"
     -pidfile "$PIDFILE"
+    -monitor "unix:$(esc "$MONITOR"),server=on,wait=off"
     -enable-kvm
     -machine q35
     -cpu "$cpu"
@@ -288,6 +290,36 @@ cmd_orientation() {
   fi
 }
 
+monitor() {
+  need socat "fourni par le paquet socat"
+  is_running || die "la VM ne tourne pas. Lance-la d'abord : $PROG"
+  [[ -S "$MONITOR" ]] || die "moniteur QEMU introuvable ($MONITOR) : relance la VM avec cette version de $PROG."
+  printf '%s\n' "$1" | socat -t 1 - "UNIX-CONNECT:$MONITOR" | tr -d '\r'
+}
+
+cmd_pointer() {
+  local want="${1:-}" mice line index
+  mice="$(monitor "info mice")"
+  case "$want" in
+    mouse | souris) line="$(grep -i 'ps/2' <<<"$mice" | head -n 1)" ;;
+    tablet | tablette) line="$(grep -i 'absolute' <<<"$mice" | head -n 1)" ;;
+    "")
+      grep -i 'mouse #' <<<"$mice"
+      return 0
+      ;;
+    *) die "usage : $PROG pointer [mouse|tablet]" ;;
+  esac
+  [[ -n "$line" ]] || die "périphérique introuvable dans la VM pour « $want »"
+  index="$(grep -o 'Mouse #[0-9]*' <<<"$line" | grep -o '[0-9]*$')"
+  monitor "mouse_set $index" >/dev/null
+  if [[ "$want" == mouse || "$want" == souris ]]; then
+    info "Mode souris : clique dans la fenêtre pour la capturer (Ctrl+Alt+G pour la libérer)."
+    info "Le curseur d'Android est caché dans ce mode ; celui de XtMapper reste visible."
+  else
+    info "Mode tablette : curseur visible, souris libre."
+  fi
+}
+
 cmd_status() {
   printf 'blissvm %s\n' "$VERSION"
   printf '  configuration : %s%s\n' "$CONFIG_FILE" "$([[ -f "$CONFIG_FILE" ]] || printf ' (absent, réglages par défaut)')"
@@ -337,7 +369,7 @@ EOF
 cmd_remove() {
   [[ "${1:-}" == --yes ]] || die "efface le disque et toutes les données Android. Confirme avec : $PROG remove --yes"
   check_not_running
-  rm -f "$DISK" "$ISO_LINK" "$PIDFILE"
+  rm -f "$DISK" "$ISO_LINK" "$PIDFILE" "$MONITOR"
   info "VM supprimée (le fichier ISO d'origine n'est pas touché)."
 }
 
@@ -354,6 +386,9 @@ Commandes :
   run [-w|-f] [-m|-t]  Lance Android (commande par défaut)
                        -w : en fenêtre · -f : en plein écran
                        -m : souris capturée (XtMapper) · -t : curseur libre
+  pointer [mouse|tablet]
+                       Bascule la souris pendant que la VM tourne :
+                       mouse = souris capturée (XtMapper), tablet = curseur libre
   orientation [lock|unlock]
                        Empêche (ou autorise) les jeux de faire pivoter l'écran
   adb [ARGS…]          ADB connecté à la VM (ex. : $PROG adb install jeu.apk)
@@ -374,6 +409,7 @@ main() {
     install) cmd_install "$@" ;;
     run) cmd_run "$@" ;;
     orientation) cmd_orientation "$@" ;;
+    pointer | souris) cmd_pointer "$@" ;;
     adb) cmd_adb "$@" ;;
     status) cmd_status ;;
     config) cmd_config ;;

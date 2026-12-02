@@ -166,9 +166,19 @@ BlissOS inclut [XtMapper](https://github.com/Xtr126/XtMapper), qui transforme
 touches et clics en gestes tactiles (joystick ZQSD, boutons, zoom à deux
 doigts…).
 
-- XtMapper lit une **vraie souris** : lance la VM avec `blissvm -m` (ou
-  `POINTER="mouse"` dans la configuration). La souris est alors capturée par la
-  fenêtre ; Ctrl+Alt+G la libère.
+- XtMapper lit une **vraie souris** (mouvements relatifs), alors que le mode
+  normal utilise une « tablette » (positions absolues, curseur visible). On
+  bascule pendant que la VM tourne :
+
+  ```sh
+  blissvm pointer mouse    # pour jouer avec XtMapper (souris capturée)
+  blissvm pointer tablet   # retour au curseur libre et visible
+  ```
+
+  En mode souris, le curseur d'Android est caché (QEMU masque le curseur
+  pendant la capture) ; celui de XtMapper, dessiné dans l'image, reste visible.
+  Démarre donc en mode normal, lance XtMapper, puis passe en mode souris.
+  Ctrl+Alt+G libère la souris.
 - Sans root, il s'active par ADB. Ouvre XtMapper une fois, puis laisse tourner
   dans un terminal :
 
@@ -212,6 +222,7 @@ Variables d'environnement : `BLISSVM_DATA_DIR`, `BLISSVM_CONFIG`,
 blissvm init --iso FICHIER [--size 64G] [--force]
 blissvm install
 blissvm [run] [-w|-f] [-m|-t]
+blissvm pointer [mouse|tablet]
 blissvm orientation [lock|unlock]
 blissvm adb [ARGS…]
 blissvm status

@@ -7,10 +7,11 @@
   android-tools,
   coreutils,
   gnugrep,
+  socat,
 }:
 
 let
-  version = "0.2.1";
+  version = "0.3.0";
 
   # Le script garde sa ligne « #! » pour fonctionner seul, sans Nix ;
   # writeShellApplication ajoute la sienne, on retire donc la première ligne.
@@ -25,6 +26,7 @@ let
       android-tools
       coreutils
       gnugrep
+      socat
     ];
     text = scriptText;
   };
