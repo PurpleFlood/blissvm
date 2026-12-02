@@ -6,7 +6,7 @@
 # avec le curseur de l'hôte, ADB redirigé sur 127.0.0.1.
 set -euo pipefail
 
-VERSION="0.2.0"
+VERSION="0.2.1"
 PROG="blissvm"
 
 DATA_DIR="${BLISSVM_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/blissvm}"
@@ -101,7 +101,9 @@ build_args() {
       cursor="on"
       ;;
     mouse)
-      pointer_dev="virtio-mouse-pci"
+      # Souris PS/2 intégrée à la machine q35 : Android la voit comme une
+      # vraie souris (la souris virtio est prise pour un stylet).
+      pointer_dev=""
       cursor="off"
       ;;
     *) die "POINTER doit valoir « tablet » ou « mouse » (actuellement : $POINTER)" ;;
@@ -121,11 +123,14 @@ build_args() {
     -drive "file=$(esc "$DISK"),if=virtio,format=qcow2"
     -device "virtio-vga-gl,xres=$WIDTH,yres=$HEIGHT"
     -display "$DISPLAY_BACKEND,gl=on,show-cursor=$cursor"
-    -device "$pointer_dev"
     -device virtio-keyboard-pci
     -device virtio-rng-pci
     -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$ADB_PORT-:5555"
   )
+
+  if [[ -n "$pointer_dev" ]]; then
+    QEMU_ARGS+=(-device "$pointer_dev")
+  fi
 
   audio="$(pick_audio)"
   if [[ "$audio" != none ]]; then
