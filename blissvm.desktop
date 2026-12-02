@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=BlissOS
+GenericName=Android (machine virtuelle)
+Comment=Lancer BlissOS (Android) dans une VM accélérée
+Exec=blissvm run
+Icon=phone
+Terminal=false
+Categories=Game;Emulator;
+Keywords=android;bliss;vm;clash;
