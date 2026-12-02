@@ -6,7 +6,7 @@
 # avec le curseur de l'hôte, ADB redirigé sur 127.0.0.1.
 set -euo pipefail
 
-VERSION="0.1.0"
+VERSION="0.2.0"
 PROG="blissvm"
 
 DATA_DIR="${BLISSVM_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/blissvm}"
@@ -22,6 +22,7 @@ HEIGHT="1080"
 FULLSCREEN="1"        # 1 = plein écran au lancement (Ctrl+Alt+F pour basculer)
 DISPLAY_BACKEND="sdl" # sdl ou gtk
 AUDIO="auto"          # auto, pipewire, pa, alsa ou none
+POINTER="tablet"      # tablet (curseur libre) ou mouse (souris capturée, pour XtMapper)
 ADB_PORT="5590"       # port ADB sur l'hôte (hors de la plage 5555-5585 des émulateurs)
 HIDE_HYPERVISOR="1"   # 1 = masque la VM aux applis (certains jeux refusent sinon)
 DISK_SIZE="64G"       # taille du disque créé par « blissvm init »
@@ -93,7 +94,18 @@ pick_audio() {
 }
 
 build_args() {
-  local cpu="host" audio extra=()
+  local cpu="host" audio extra=() pointer_dev cursor
+  case "$POINTER" in
+    tablet)
+      pointer_dev="virtio-tablet-pci"
+      cursor="on"
+      ;;
+    mouse)
+      pointer_dev="virtio-mouse-pci"
+      cursor="off"
+      ;;
+    *) die "POINTER doit valoir « tablet » ou « mouse » (actuellement : $POINTER)" ;;
+  esac
   if [[ "$HIDE_HYPERVISOR" == 1 ]]; then
     cpu="host,-hypervisor,kvm=off"
   fi
@@ -108,8 +120,8 @@ build_args() {
     -m "$RAM"
     -drive "file=$(esc "$DISK"),if=virtio,format=qcow2"
     -device "virtio-vga-gl,xres=$WIDTH,yres=$HEIGHT"
-    -display "$DISPLAY_BACKEND,gl=on,show-cursor=on"
-    -device virtio-tablet-pci
+    -display "$DISPLAY_BACKEND,gl=on,show-cursor=$cursor"
+    -device "$pointer_dev"
     -device virtio-keyboard-pci
     -device virtio-rng-pci
     -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$ADB_PORT-:5555"
@@ -218,6 +230,14 @@ cmd_run() {
         fullscreen=1
         shift
         ;;
+      -m | --mouse)
+        POINTER=mouse
+        shift
+        ;;
+      -t | --tablet)
+        POINTER=tablet
+        shift
+        ;;
       *) die "option inconnue pour run : $1" ;;
     esac
   done
@@ -282,8 +302,8 @@ cmd_status() {
   else
     printf '  état          : arrêtée\n'
   fi
-  printf '  réglages      : %s de RAM, %s cœurs, %sx%s, affichage %s, audio %s\n' \
-    "$RAM" "$CPUS" "$WIDTH" "$HEIGHT" "$DISPLAY_BACKEND" "$(pick_audio)"
+  printf '  réglages      : %s de RAM, %s cœurs, %sx%s, affichage %s, audio %s, pointeur %s\n' \
+    "$RAM" "$CPUS" "$WIDTH" "$HEIGHT" "$DISPLAY_BACKEND" "$(pick_audio)" "$POINTER"
 }
 
 cmd_config() {
@@ -298,6 +318,7 @@ cmd_config() {
 #FULLSCREEN="1"          # 0 = fenêtre au lancement
 #DISPLAY_BACKEND="sdl"   # gtk si l'écran reste noir avec sdl
 #AUDIO="auto"            # auto, pipewire, pa, alsa ou none
+#POINTER="tablet"        # mouse = souris capturée (nécessaire pour XtMapper)
 #ADB_PORT="5590"
 #HIDE_HYPERVISOR="1"     # 0 = ne pas masquer la VM
 #DISK_SIZE="64G"
@@ -325,8 +346,9 @@ Commandes :
   init --iso FICHIER [--size 64G] [--force]
                        Crée le disque et enregistre l'ISO d'installation
   install              Démarre sur l'ISO pour installer BlissOS
-  run [-w|-f]          Lance Android (commande par défaut)
+  run [-w|-f] [-m|-t]  Lance Android (commande par défaut)
                        -w : en fenêtre · -f : en plein écran
+                       -m : souris capturée (XtMapper) · -t : curseur libre
   orientation [lock|unlock]
                        Empêche (ou autorise) les jeux de faire pivoter l'écran
   adb [ARGS…]          ADB connecté à la VM (ex. : $PROG adb install jeu.apk)
@@ -353,7 +375,7 @@ main() {
     remove) cmd_remove "$@" ;;
     help | -h | --help) usage ;;
     version | -V | --version) printf '%s %s\n' "$PROG" "$VERSION" ;;
-    -w | --windowed | -f | --fullscreen) cmd_run "$cmd" "$@" ;;
+    -w | --windowed | -f | --fullscreen | -m | --mouse | -t | --tablet) cmd_run "$cmd" "$@" ;;
     *)
       usage >&2
       exit 1

@@ -160,6 +160,27 @@ blissvm -w       # en fenêtre
   `blissvm adb shell getprop ro.dalvik.vm.native.bridge` doit répondre
   `libndk_translation.so` ou `libhoudini.so`.
 
+### 5. Jouer au clavier et à la souris (XtMapper)
+
+BlissOS inclut [XtMapper](https://github.com/Xtr126/XtMapper), qui transforme
+touches et clics en gestes tactiles (joystick ZQSD, boutons, zoom à deux
+doigts…).
+
+- XtMapper lit une **vraie souris** : lance la VM avec `blissvm -m` (ou
+  `POINTER="mouse"` dans la configuration). La souris est alors capturée par la
+  fenêtre ; Ctrl+Alt+G la libère.
+- Sans root, il s'active par ADB. Ouvre XtMapper une fois, puis laisse tourner
+  dans un terminal :
+
+  ```sh
+  blissvm adb shell sh /sdcard/Android/data/xtr.keymapper/files/xtMapper.sh
+  ```
+
+  Si ce fichier n'existe pas, installe la dernière version de XtMapper :
+  `blissvm adb install -r XtMapper-<version>.apk`.
+- N'active pas le root dans BlissOS : certains jeux (Supercell) refusent alors
+  de se lancer.
+
 ## Configuration
 
 ```sh
@@ -176,6 +197,7 @@ Fichier `~/.config/blissvm/config` :
 | `FULLSCREEN` | `1` | Plein écran au lancement |
 | `DISPLAY_BACKEND` | `sdl` | `sdl` ou `gtk` |
 | `AUDIO` | `auto` | `auto`, `pipewire`, `pa`, `alsa`, `none` |
+| `POINTER` | `tablet` | `tablet` (curseur libre) ou `mouse` (souris capturée, pour XtMapper) |
 | `ADB_PORT` | `5590` | Port ADB sur l'hôte |
 | `HIDE_HYPERVISOR` | `1` | Masquer la VM aux applis |
 | `DISK_SIZE` | `64G` | Taille du disque à la création |
@@ -189,7 +211,7 @@ Variables d'environnement : `BLISSVM_DATA_DIR`, `BLISSVM_CONFIG`,
 ```
 blissvm init --iso FICHIER [--size 64G] [--force]
 blissvm install
-blissvm [run] [-w|-f]
+blissvm [run] [-w|-f] [-m|-t]
 blissvm orientation [lock|unlock]
 blissvm adb [ARGS…]
 blissvm status

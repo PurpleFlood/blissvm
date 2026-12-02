@@ -10,7 +10,7 @@
 }:
 
 let
-  version = "0.1.0";
+  version = "0.2.0";
 
   # Le script garde sa ligne « #! » pour fonctionner seul, sans Nix ;
   # writeShellApplication ajoute la sienne, on retire donc la première ligne.
